@@ -57,7 +57,7 @@ exports.getItemByRFID = functions.https.onRequest(async (req, res) => {
     }
 
     const item = snapshot.docs[0];
-    const itemData = { id: item.id, ...item.data() };
+    const itemData = { Item_ID: item.id, ...item.data() };
     
     res.json({ 
       success: true, 
@@ -107,7 +107,7 @@ exports.addItemToCart = functions.https.onRequest(async (req, res) => {
     const itemDoc = itemSnapshot.docs[0];
     const itemData = itemDoc.data();
     
-    if (itemData.stock < quantity) {
+    if (itemData.Quantity < quantity) {
       return res.status(400).json({ 
         success: false, 
         error: 'Insufficient stock' 
@@ -122,10 +122,10 @@ exports.addItemToCart = functions.https.onRequest(async (req, res) => {
       
       if (!cartDoc.exists) {
         cartData = {
-          id: cartId,
+          Cart_ID: cartId,
+          Status: 'Unlock', // Default status is Unlock
           items: [],
           total: 0,
-          status: 'active',
           lastSync: admin.firestore.FieldValue.serverTimestamp(),
           createdAt: admin.firestore.FieldValue.serverTimestamp()
         };
@@ -136,20 +136,20 @@ exports.addItemToCart = functions.https.onRequest(async (req, res) => {
       const existingItemIndex = cartData.items.findIndex(item => item.rfidTag === rfidTag);
       
       if (existingItemIndex >= 0) {
-        cartData.items[existingItemIndex].quantity += quantity;
+        cartData.items[existingItemIndex].Quantity += quantity;
       } else {
         cartData.items.push({
-          itemId: itemDoc.id,
+          Item_ID: itemDoc.id,
+          Item_Name: itemData.Item_Name,
+          Price: itemData.Price,
+          Quantity: quantity,
           rfidTag: rfidTag,
-          name: itemData.name,
-          price: itemData.price,
-          quantity: quantity,
           automated: automated,
           addedAt: admin.firestore.FieldValue.serverTimestamp()
         });
       }
 
-      cartData.total = cartData.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      cartData.total = cartData.items.reduce((sum, item) => sum + (item.Price * item.Quantity), 0);
       cartData.lastSync = admin.firestore.FieldValue.serverTimestamp();
       
       transaction.set(cartRef, cartData);
@@ -205,13 +205,13 @@ exports.removeItemFromCart = functions.https.onRequest(async (req, res) => {
         throw new Error('Item not found in cart');
       }
 
-      if (cartData.items[itemIndex].quantity <= quantity) {
+      if (cartData.items[itemIndex].Quantity <= quantity) {
         cartData.items.splice(itemIndex, 1);
       } else {
-        cartData.items[itemIndex].quantity -= quantity;
+        cartData.items[itemIndex].Quantity -= quantity;
       }
 
-      cartData.total = cartData.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      cartData.total = cartData.items.reduce((sum, item) => sum + (item.Price * item.Quantity), 0);
       cartData.lastSync = admin.firestore.FieldValue.serverTimestamp();
       
       transaction.set(cartRef, cartData);
@@ -329,13 +329,14 @@ exports.processCheckout = functions.https.onRequest(async (req, res) => {
       });
     }
 
-    // Create transaction (can be anonymous)
+    // Create Transaction_Report (can be anonymous)
     const transactionId = generateTransactionId();
-    const transactionData = {
-      id: transactionId,
-      cartId: cartId,
+    const transactionReportData = {
+      Transaction_ID: transactionId,
+      Amount: cartData.total,
+      Transaction_time: admin.firestore.FieldValue.serverTimestamp(),
+      Cart_ID: cartId,
       items: cartData.items,
-      total: cartData.total,
       paymentMethod: paymentMethod,
       status: 'pending',
       isAnonymous: !mobileNumber, // Track if it's anonymous shopping
@@ -345,27 +346,27 @@ exports.processCheckout = functions.https.onRequest(async (req, res) => {
     // If mobile number provided and wants receipt, try to associate with user
     if (mobileNumber && wantsReceipt) {
       const usersRef = db.collection('users');
-      const userQuery = await usersRef.where('mobileNumber', '==', mobileNumber).get();
+      const userQuery = await usersRef.where('Phone_No', '==', mobileNumber).get();
       
       if (!userQuery.empty) {
         const userData = userQuery.docs[0].data();
-        transactionData.userId = userData.id;
-        transactionData.user = {
-          name: userData.fullName,
-          id: userData.id,
-          email: userData.email
+        transactionReportData.User_ID = userData.User_ID;
+        transactionReportData.user = {
+          Name: userData.Name,
+          User_ID: userData.User_ID,
+          Email: userData.Email
         };
-        transactionData.mobileNumber = mobileNumber;
-        transactionData.wantsReceipt = true;
+        transactionReportData.mobileNumber = mobileNumber;
+        transactionReportData.wantsReceipt = true;
       } else {
         // Mobile number provided but no account exists
-        transactionData.mobileNumber = mobileNumber;
-        transactionData.wantsReceipt = true;
-        transactionData.needsAccountCreation = true;
+        transactionReportData.mobileNumber = mobileNumber;
+        transactionReportData.wantsReceipt = true;
+        transactionReportData.needsAccountCreation = true;
       }
     }
 
-    await db.collection('transactions').doc(transactionId).set(transactionData);
+    await db.collection('transaction_reports').doc(transactionId).set(transactionReportData);
 
     // Generate QR code
     const paymentData = {
@@ -378,9 +379,9 @@ exports.processCheckout = functions.https.onRequest(async (req, res) => {
     const qrCodeData = JSON.stringify(paymentData);
     const qrCodeUrl = await QRCode.toDataURL(qrCodeData);
 
-    // Update cart status
+    // Update cart status - Lock cart during checkout
     await cartRef.update({
-      status: 'checkout',
+      Status: 'Lock', // Lock cart during checkout
       transactionId: transactionId,
       lastSync: admin.firestore.FieldValue.serverTimestamp()
     });
@@ -398,8 +399,8 @@ exports.processCheckout = functions.https.onRequest(async (req, res) => {
     if (mobileNumber && wantsReceipt) {
       response.receiptInfo = {
         mobileNumber: mobileNumber,
-        hasAccount: !transactionData.needsAccountCreation,
-        needsAccountCreation: transactionData.needsAccountCreation || false
+        hasAccount: !transactionReportData.needsAccountCreation,
+        needsAccountCreation: transactionReportData.needsAccountCreation || false
       };
     }
 
@@ -434,13 +435,13 @@ exports.verifyPayment = functions.https.onRequest(async (req, res) => {
       });
     }
 
-    const transactionRef = db.collection('transactions').doc(transactionId);
+    const transactionRef = db.collection('transaction_reports').doc(transactionId);
     const transactionDoc = await transactionRef.get();
     
     if (!transactionDoc.exists) {
       return res.status(404).json({ 
         success: false, 
-        error: 'Transaction not found' 
+        error: 'Transaction report not found' 
       });
     }
 
@@ -464,12 +465,12 @@ exports.verifyPayment = functions.https.onRequest(async (req, res) => {
       paymentVerificationCode: paymentVerificationCode
     };
 
-    // Update user purchase stats if user is associated
-    if (transactionData.userId) {
-      const userRef = db.collection('users').doc(transactionData.userId);
-      await userRef.update({
+    // Update customer purchase stats if user is associated
+    if (transactionData.User_ID) {
+      const customerRef = db.collection('customers').doc(transactionData.User_ID);
+      await customerRef.update({
         totalPurchases: admin.firestore.FieldValue.increment(1),
-        totalSpent: admin.firestore.FieldValue.increment(transactionData.total),
+        totalSpent: admin.firestore.FieldValue.increment(transactionData.Amount),
         lastSeen: admin.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -477,9 +478,9 @@ exports.verifyPayment = functions.https.onRequest(async (req, res) => {
     await transactionRef.update(updateData);
 
     // Unlock cart
-    const cartRef = db.collection('carts').doc(transactionData.cartId);
+    const cartRef = db.collection('carts').doc(transactionData.Cart_ID);
     await cartRef.update({
-      status: 'completed',
+      Status: 'Unlock', // Unlock cart after payment verification
       unlockedAt: admin.firestore.FieldValue.serverTimestamp(),
       lastSync: admin.firestore.FieldValue.serverTimestamp()
     });
@@ -489,22 +490,22 @@ exports.verifyPayment = functions.https.onRequest(async (req, res) => {
       message: 'Payment verified and cart unlocked',
       unlocked: true,
       transactionId: transactionId,
-      total: transactionData.total,
-      formattedTotal: `${CURRENCY_SYMBOL} ${transactionData.total.toFixed(2)}`
+      total: transactionData.Amount,
+      formattedTotal: `${CURRENCY_SYMBOL} ${transactionData.Amount.toFixed(2)}`
     };
 
     // Add receipt info if user wants receipt
     if (transactionData.wantsReceipt && transactionData.mobileNumber) {
       response.receiptInfo = {
         mobileNumber: transactionData.mobileNumber,
-        hasAccount: !!transactionData.userId,
+        hasAccount: !!transactionData.User_ID,
         needsAccountCreation: transactionData.needsAccountCreation || false
       };
       
       // If user has account, we can send receipt automatically
-      if (transactionData.userId && transactionData.user && transactionData.user.email) {
+      if (transactionData.User_ID && transactionData.user && transactionData.user.Email) {
         response.receiptInfo.canSendReceipt = true;
-        response.receiptInfo.email = transactionData.user.email;
+        response.receiptInfo.email = transactionData.user.Email;
       }
     }
 
@@ -748,21 +749,21 @@ exports.getAllTransactions = functions.https.onRequest(async (req, res) => {
   try {
     const { limit = 50, offset = 0, status, startDate, endDate } = req.body;
     
-    let query = db.collection('transactions');
+    let query = db.collection('transaction_reports');
     
     if (status) {
       query = query.where('status', '==', status);
     }
     
     if (startDate) {
-      query = query.where('createdAt', '>=', new Date(startDate));
+      query = query.where('Transaction_time', '>=', new Date(startDate));
     }
     
     if (endDate) {
-      query = query.where('createdAt', '<=', new Date(endDate));
+      query = query.where('Transaction_time', '<=', new Date(endDate));
     }
     
-    query = query.orderBy('createdAt', 'desc').limit(limit).offset(offset);
+    query = query.orderBy('Transaction_time', 'desc').limit(limit).offset(offset);
     
     const snapshot = await query.get();
     const transactions = [];
@@ -770,9 +771,9 @@ exports.getAllTransactions = functions.https.onRequest(async (req, res) => {
     snapshot.forEach(doc => {
       const data = doc.data();
       transactions.push({
-        id: doc.id,
+        Transaction_ID: doc.id,
         ...data,
-        formattedTotal: `${CURRENCY_SYMBOL} ${data.total ? data.total.toFixed(2) : '0.00'}`
+        formattedAmount: `${CURRENCY_SYMBOL} ${data.Amount ? data.Amount.toFixed(2) : '0.00'}`
       });
     });
 
@@ -813,7 +814,7 @@ exports.verifyMobileNumber = functions.https.onRequest(async (req, res) => {
 
     // Check if user exists with this mobile number
     const usersRef = db.collection('users');
-    const existingUser = await usersRef.where('mobileNumber', '==', mobileNumber).get();
+    const existingUser = await usersRef.where('Phone_No', '==', mobileNumber).get();
     
     if (!existingUser.empty) {
       // User exists - return user data
@@ -870,7 +871,7 @@ exports.createUserAccount = functions.https.onRequest(async (req, res) => {
 
     // Check if user already exists
     const usersRef = db.collection('users');
-    const existingUser = await usersRef.where('mobileNumber', '==', mobileNumber).get();
+    const existingUser = await usersRef.where('Phone_No', '==', mobileNumber).get();
     
     if (!existingUser.empty) {
       return res.status(409).json({ 
@@ -882,18 +883,29 @@ exports.createUserAccount = functions.https.onRequest(async (req, res) => {
     // Create new user
     const userId = 'user_' + mobileNumber.replace(/\D/g, '');
     const newUser = {
-      id: userId,
-      mobileNumber: mobileNumber,
-      fullName: fullName,
-      email: email || '',
+      User_ID: userId,
+      Phone_No: mobileNumber,
+      Name: fullName,
+      Email: email || '',
+      userType: 'Customer', // Default to Customer subtype
       status: 'active',
-      totalPurchases: 0,
-      totalSpent: 0,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       lastSeen: admin.firestore.FieldValue.serverTimestamp()
     };
 
     await usersRef.doc(userId).set(newUser);
+
+    // Create corresponding customer record
+    const newCustomer = {
+      User_ID: userId,
+      totalPurchases: 0,
+      totalSpent: 0,
+      loyaltyPoints: 0,
+      preferredPaymentMethod: '',
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+
+    await db.collection('customers').doc(userId).set(newCustomer);
 
     res.json({ 
       success: true, 
@@ -925,13 +937,13 @@ exports.getDashboardStats = functions.https.onRequest(async (req, res) => {
     const productsSnapshot = await db.collection('items').get();
     const totalProducts = productsSnapshot.size;
 
-    // Get active carts
+    // Get active carts (unlocked carts)
     const activeCartsSnapshot = await db.collection('carts')
-      .where('status', '==', 'active').get();
+      .where('Status', '==', 'Unlock').get();
     const activeCarts = activeCartsSnapshot.size;
 
-    // Get completed transactions for total sales
-    const completedTransactionsSnapshot = await db.collection('transactions')
+    // Get completed transaction reports for total sales
+    const completedTransactionsSnapshot = await db.collection('transaction_reports')
       .where('status', '==', 'completed').get();
     
     let totalSales = 0;
@@ -939,12 +951,12 @@ exports.getDashboardStats = functions.https.onRequest(async (req, res) => {
     
     completedTransactionsSnapshot.forEach(doc => {
       const data = doc.data();
-      totalSales += data.total || 0;
+      totalSales += data.Amount || 0;
       completedTransactions++;
     });
 
     // Calculate success rate
-    const allTransactionsSnapshot = await db.collection('transactions').get();
+    const allTransactionsSnapshot = await db.collection('transaction_reports').get();
     const totalTransactions = allTransactionsSnapshot.size;
     const successRate = totalTransactions > 0 ? 
       ((completedTransactions / totalTransactions) * 100).toFixed(1) : 0;
@@ -991,13 +1003,13 @@ exports.sendReceipt = functions.https.onRequest(async (req, res) => {
       });
     }
 
-    const transactionRef = db.collection('transactions').doc(transactionId);
+    const transactionRef = db.collection('transaction_reports').doc(transactionId);
     const transactionDoc = await transactionRef.get();
     
     if (!transactionDoc.exists) {
       return res.status(404).json({ 
         success: false, 
-        error: 'Transaction not found' 
+        error: 'Transaction report not found' 
       });
     }
 
@@ -1005,11 +1017,11 @@ exports.sendReceipt = functions.https.onRequest(async (req, res) => {
     
     // Create receipt data
     const receipt = {
-      transactionId: transactionId,
-      date: transactionData.createdAt,
+      Transaction_ID: transactionId,
+      date: transactionData.Transaction_time,
       items: transactionData.items,
-      total: transactionData.total,
-      formattedTotal: `${CURRENCY_SYMBOL} ${transactionData.total.toFixed(2)}`,
+      Amount: transactionData.Amount,
+      formattedAmount: `${CURRENCY_SYMBOL} ${transactionData.Amount.toFixed(2)}`,
       paymentMethod: transactionData.paymentMethod,
       status: transactionData.status
     };

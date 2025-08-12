@@ -1,59 +1,5 @@
-# 🛒 Smart Shopping Cart System
 
-A complete IoT-based smart shopping cart system using ESP32, Firebase, and RFID technology. The system automatically detects items placed in or removed from the cart and maintains real-time synchronization with a cloud-based backend. Built for Sri Lankan retail environments with support for LKR currency and local products.
-
-## ✨ Features
-
-- **🏷️ Automatic Item Detection**: RFID-based item recognition with auto-add/remove functionality
-- **☁️ Real-time Cloud Sync**: Firebase backend with real-time cart synchronization
-- **💳 Secure Checkout**: QR code-based payment processing with verification
-- **👨‍💼 Admin Management**: Item inventory and pricing management
-- **📱 ESP32 Integration**: WiFi-enabled cart with RFID scanning and status indicators
-- **🔄 Offline Support**: Local cart management with sync when connected
-
-## 🏗️ System Architecture
-
-```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│    ESP32 Cart   │◄──►│  Firebase Cloud  │◄──►│   Admin Panel   │
-│                 │    │                  │    │                 │
-│ • RFID Scanner  │    │ • Firestore DB   │    │ • Item Mgmt     │
-│ • WiFi Module   │    │ • Cloud Functions│    │ • Analytics     │
-│ • Status LEDs   │    │ • Authentication │    │ • Reports       │
-│ • Audio Feedback│    │ • QR Generation  │    │ • Monitoring    │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-```
-
-## 🔧 Hardware Requirements
-
-### Core Components
-- **ESP32 Development Board** (DevKit v1 or similar)
-- **MFRC522 RFID Reader** (13.56MHz)
-- **RFID Tags/Cards** (ISO14443A compatible)
-- **LEDs** (Power, Status, Error, Sync indicators)
-- **Piezo Buzzer** (Audio feedback)
-- **Push Buttons** (Manual sync, reset)
-- **Jumper Wires** and breadboard
-- **Power Supply** (5V/3.3V)
-
-### Pin Configuration
-
-| Component | ESP32 Pin | Description |
-|-----------|-----------|-------------|
-| RFID RST | GPIO 22 | RFID Reset Pin |
-| RFID SS | GPIO 21 | RFID Slave Select |
-| RFID SCK | GPIO 18 | SPI Clock |
-| RFID MOSI | GPIO 23 | SPI MOSI |
-| RFID MISO | GPIO 19 | SPI MISO |
-| Power LED | GPIO 2 | System Power Indicator |
-| RFID LED | GPIO 4 | RFID Activity Indicator |
-| Error LED | GPIO 5 | Error Status Indicator |
-| Sync LED | GPIO 16 | WiFi/Sync Status |
-| Buzzer | GPIO 17 | Audio Feedback |
-| Sync Button | GPIO 0 | Manual Sync (Boot Button) |
-| Reset Button | GPIO 15 | Cart Reset Button |
-
-## 🚀 Quick Start
+## 📋 Setup Instructions
 
 ### 1. Firebase Setup
 
@@ -70,9 +16,15 @@ firebase deploy --only firestore:rules
 cd functions && npm install && cd ..
 firebase deploy --only functions
 
-# Initialize database with sample data
+# Initialize database with sample data (creates all collections)
 cd functions
 node initializeDatabase.js init
+
+# Clear all database collections
+node initializeDatabase.js clear
+
+# Reset database (clear and reinitialize)
+node initializeDatabase.js reset
 ```
 
 ### 2. ESP32 Setup
@@ -198,7 +150,7 @@ POST /getAllCarts
 ```
 
 #### `getAllTransactions`
-Get transaction history
+Get transaction reports history
 ```json
 POST /getAllTransactions
 {
@@ -207,6 +159,23 @@ POST /getAllTransactions
   "status": "completed",
   "startDate": "2024-01-01",
   "endDate": "2024-12-31"
+}
+
+Response:
+{
+  "success": true,
+  "transactions": [
+    {
+      "Transaction_ID": "TXN-001",
+      "Amount": 1197.00,
+      "formattedAmount": "Rs. 1,197.00",
+      "Transaction_time": "timestamp",
+      "Cart_ID": "CART-001",
+      "User_ID": "user_0771238434",
+      "status": "completed"
+    }
+  ],
+  "total": 1
 }
 ```
 
@@ -224,8 +193,9 @@ POST /updateItemDetails
 {
   "itemId": "item_001",
   "updates": {
-    "price": 450.00,
-    "stock": 75
+    "Price": 450.00,
+    "Quantity": 75,
+    "Item_Name": "Updated Product Name"
   },
   "adminToken": "admin123"
 }
@@ -251,13 +221,27 @@ Response:
 ```
 
 #### `createUserAccount`
-Create new user account
+Create new user account (creates both User and Customer records)
 ```json
 POST /createUserAccount
 {
   "mobileNumber": "0771234567",
   "fullName": "John Doe",
   "email": "john@example.com"
+}
+
+Response:
+{
+  "success": true,
+  "user": {
+    "User_ID": "user_0771234567",
+    "Phone_No": "0771234567",
+    "Name": "John Doe",
+    "Email": "john@example.com",
+    "userType": "Customer",
+    "status": "active"
+  },
+  "message": "Account created successfully"
 }
 ```
 
@@ -334,40 +318,85 @@ POST /getCartSyncStatus
 
 Firestore security rules configured for:
 - **Items Collection**: Public read, admin write only
+- **Users Collection**: Public read/write (demo purposes)
+- **Customers Collection**: User-specific access, admin read
 - **Carts Collection**: Public read/write (demo purposes)
-- **Transactions Collection**: Public read/write (demo purposes)
+- **Transaction_Reports Collection**: User-specific access, admin read
 - **Admin Collection**: Admin access only
 
 ## 📊 Database Schema
 
-### Items Collection
-```json
-{
-  "id": "item_001",
-  "rfidTag": "RF001234567890",
-  "name": "Organic Bananas",
-  "price": 349.00,
-  "category": "Fruits",
-  "stock": 150,
-  "barcode": "1234567890123",
-  "description": "Fresh organic bananas from local farms",
-  "status": "active",
-  "location": "Aisle 3",
-  "createdAt": "timestamp"
-}
-```
+### Conceptual Database Design
+
+The database implements a structured design with proper inheritance and relationships:
+
+#### User (Base Table)
+- **Attributes**: `Email`, `Phone_No`, `Name`
+- **Inheritance**: Users can be either Customers or Admins
+- **Relationships**: Users can view multiple Transaction_Reports
+
+#### Customer (Subtype of User)
+- **Inheritance**: Extends User with additional customer-specific attributes
+- **Relationships**: Manage Carts, Use the system
+
+#### Admin (Subtype of User)  
+- **Inheritance**: Extends User with administrative privileges
+- **Relationships**: Manage Items
+
+#### Cart
+- **Attributes**: `Cart_ID`, `Status` (Lock/Unlock)
+- **Relationships**: Managed by Customers, Contains Items
+
+#### Item
+- **Attributes**: `Item_ID`, `Item_Name`, `Price`, `Quantity`
+- **Relationships**: Contained in Cart, Managed by Admin
+
+#### Transaction_Report
+- **Attributes**: `Transaction_ID`, `Amount`, `Transaction_time`
+- **Relationships**: Links to Users and Carts
+
+### Database Collections
 
 ### Users Collection
 ```json
 {
-  "id": "user_0771238434",
-  "mobileNumber": "0771238434",
-  "fullName": "Nuwan Perera",
-  "email": "nuwan.perera@gmail.com",
+  "User_ID": "user_0771238434",
+  "Email": "nuwan.perera@gmail.com",
+  "Phone_No": "0771238434",
+  "Name": "Nuwan Perera",
+  "userType": "Customer", // "Customer" or "Admin"
   "status": "active",
+  "createdAt": "timestamp",
+  "lastSeen": "timestamp"
+}
+```
+
+### Customers Collection (Customer Subtype)
+```json
+{
+  "User_ID": "user_0771238434", // Reference to User
   "totalPurchases": 45,
   "totalSpent": 23405.00,
-  "lastSeen": "timestamp",
+  "loyaltyPoints": 234,
+  "preferredPaymentMethod": "credit_card",
+  "createdAt": "timestamp"
+}
+```
+
+### Items Collection
+```json
+{
+  "Item_ID": "item_001",
+  "Item_Name": "Organic Bananas",
+  "Price": 349.00,
+  "Quantity": 150, // Available stock
+  "rfidTag": "RF001234567890",
+  "category": "Fruits",
+  "barcode": "1234567890123",
+  "description": "Fresh organic bananas from local farms",
+  "status": "active",
+  "location": "Aisle 3",
+  "managedBy": "admin_001", // Reference to Admin User_ID
   "createdAt": "timestamp"
 }
 ```
@@ -375,25 +404,21 @@ Firestore security rules configured for:
 ### Carts Collection
 ```json
 {
-  "id": "CART-001",
-  "userId": "user_0771238434",
-  "user": {
-    "name": "John Doe",
-    "id": "USER-123"
-  },
+  "Cart_ID": "CART-001",
+  "Status": "Unlock", // "Lock" or "Unlock"
+  "User_ID": "user_0771238434", // Reference to User
   "items": [
     {
-      "itemId": "item_001",
+      "Item_ID": "item_001",
+      "Item_Name": "Organic Bananas",
+      "Price": 349.00,
+      "Quantity": 2,
       "rfidTag": "RF001234567890",
-      "name": "Organic Bananas",
-      "price": 349.00,
-      "quantity": 2,
       "automated": true,
       "addedAt": "timestamp"
     }
   ],
   "total": 698.00,
-  "status": "active",
   "location": "Aisle 3",
   "lastActivity": "timestamp",
   "lastSync": "timestamp",
@@ -401,25 +426,22 @@ Firestore security rules configured for:
 }
 ```
 
-### Transactions Collection
+### Transaction_Reports Collection
 ```json
 {
-  "id": "TXN-001",
-  "cartId": "CART-001",
-  "userId": "user_0771238434",
-  "user": {
-    "name": "John Doe",
-    "id": "USER-123"
-  },
-  "items": [...],
-  "total": 1197.00,
+  "Transaction_ID": "TXN-001",
+  "Amount": 1197.00,
+  "Transaction_time": "timestamp",
+  "Cart_ID": "CART-001", // Reference to Cart
+  "User_ID": "user_0771238434", // Reference to User
+  "items": [...], // Cart items at time of transaction
   "paymentMethod": "credit_card",
   "status": "completed",
   "paymentVerifiedAt": "timestamp",
   "paymentVerificationCode": "CC_PAID_001",
   "receiptSent": true,
   "receiptMethod": "email",
-  "receiptDestination": "john.doe@email.com",
+  "receiptDestination": "nuwan.perera@gmail.com",
   "createdAt": "timestamp"
 }
 ```
@@ -531,16 +553,44 @@ Debug info includes:
 - **2 Beeps**: Item removed or system ready
 - **3 Beeps**: Error (unknown item, connection failed)
 
+### Database Relationships
+
+The system implements proper database relationships as per the conceptual design:
+
+1. **User Inheritance**:
+   - `users` collection contains base user data
+   - `customers` collection extends user data for customer-specific attributes
+   - Admins are identified by `userType: "Admin"` in users collection
+
+2. **Cart Management**:
+   - Carts reference `User_ID` for customer association
+   - Cart status (`Lock`/`Unlock`) controls access during checkout
+   - Items within carts maintain structured data with `Item_ID`, `Item_Name`, `Price`, `Quantity`
+
+3. **Transaction Tracking**:
+   - `transaction_reports` link to both `User_ID` and `Cart_ID`
+   - Provides complete audit trail of purchases
+   - Supports both anonymous and registered user transactions
+
+4. **Item Management**:
+   - Items are managed by Admin users through `managedBy` field
+   - Proper inventory tracking with `Quantity` field
+   - Support for RFID-based identification
+
 ## 📈 Future Enhancements
 
-- [ ] Mobile app for cart monitoring
-- [ ] Weight sensors for verification
-- [ ] Barcode scanner integration
-- [ ] Voice command support
-- [ ] Machine learning for shopping patterns
-- [ ] Multi-language support
-- [ ] Real-time inventory management
-- [ ] Advanced analytics dashboard
+- [ ] Mobile app for cart monitoring and management
+- [ ] Weight sensors for item verification
+- [ ] Barcode scanner integration as backup to RFID
+- [ ] Voice command support for accessibility
+- [ ] Machine learning for shopping pattern analysis
+- [ ] Multi-language support for international use
+- [ ] Real-time inventory management with low-stock alerts
+- [ ] Advanced analytics dashboard with customer insights
+- [ ] Integration with loyalty programs
+- [ ] Support for promotional codes and discounts
+- [ ] Multi-store deployment and management
+- [ ] Enhanced security with biometric authentication
 
 ## 🛠️ Development
 
@@ -578,8 +628,18 @@ smart-shopping-cart/
 **Initialize database:**
 ```bash
 cd functions
-node initializeDatabase.js init
+node initializeDatabase.js init    # Create all collections with sample data
+node initializeDatabase.js clear   # Clear all collections  
+node initializeDatabase.js reset   # Clear and reinitialize
 ```
+
+**Database Collections Created:**
+- `users` - Base user table with inheritance support
+- `customers` - Customer subtype with purchase history
+- `items` - Product catalog with admin management
+- `carts` - Shopping carts with lock/unlock status
+- `transaction_reports` - Transaction history and receipts
+- `admin` - System configuration
 
 **Deploy functions:**
 ```bash

@@ -11,110 +11,118 @@ async function initializeDatabase() {
   try {
     console.log('🚀 Initializing Smart Shopping Cart Database...');
 
-    // Sample items with RFID tags (Sri Lankan pricing)
+    // Sample items with updated structure (Item_ID, Item_Name, Price, Quantity)
     const sampleItems = [
       {
-        id: 'item_001',
+        Item_ID: 'item_001',
+        Item_Name: 'Organic Bananas',
+        Price: 349.00,
+        Quantity: 150, // Available quantity in stock
         rfidTag: 'RF001234567890',
-        name: 'Organic Bananas',
-        price: 349.00,
         category: 'Fruits',
-        stock: 150,
         barcode: '1234567890123',
         description: 'Fresh organic bananas from local farms',
         status: 'active',
         location: 'Aisle 3',
+        managedBy: 'admin_001', // Relationship to Admin
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_002',
+        Item_ID: 'item_002',
+        Item_Name: 'Whole Wheat Bread',
+        Price: 499.00,
+        Quantity: 45,
         rfidTag: 'RF001234567891',
-        name: 'Whole Wheat Bread',
-        price: 499.00,
         category: 'Bakery',
-        stock: 45,
         barcode: '1234567890124',
         description: 'Fresh whole wheat bread',
         status: 'active',
         location: 'Bakery Section',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_003',
+        Item_ID: 'item_003',
+        Item_Name: 'Whole Milk (1L)',
+        Price: 349.00,
+        Quantity: 45,
         rfidTag: 'RF001234567892',
-        name: 'Whole Milk (1L)',
-        price: 349.00,
         category: 'Dairy',
-        stock: 45,
         barcode: '1234567890125',
         description: 'Fresh whole milk',
         status: 'active',
         location: 'Dairy Section',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_004',
+        Item_ID: 'item_004',
+        Item_Name: 'Greek Yogurt',
+        Price: 549.00,
+        Quantity: 0,
         rfidTag: 'RF001234567893',
-        name: 'Greek Yogurt',
-        price: 549.00,
         category: 'Dairy',
-        stock: 0,
         barcode: '1234567890126',
         description: 'Creamy Greek yogurt',
         status: 'out_of_stock',
         location: 'Dairy Section',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_005',
+        Item_ID: 'item_005',
+        Item_Name: 'Basmati Rice 5kg',
+        Price: 1850.00,
+        Quantity: 25,
         rfidTag: 'RF001234567894',
-        name: 'Basmati Rice 5kg',
-        price: 1850.00,
         category: 'Grains',
-        stock: 25,
         barcode: '1234567890127',
         description: 'Premium basmati rice',
         status: 'active',
         location: 'Aisle 5',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_006',
+        Item_ID: 'item_006',
+        Item_Name: 'Ceylon Tea 200g',
+        Price: 450.00,
+        Quantity: 60,
         rfidTag: 'RF001234567895',
-        name: 'Ceylon Tea 200g',
-        price: 450.00,
         category: 'Beverages',
-        stock: 60,
         barcode: '1234567890128',
         description: 'Premium Ceylon black tea',
         status: 'active',
         location: 'Aisle 2',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_007',
+        Item_ID: 'item_007',
+        Item_Name: 'Coconut Oil 500ml',
+        Price: 680.00,
+        Quantity: 30,
         rfidTag: 'RF001234567896',
-        name: 'Coconut Oil 500ml',
-        price: 680.00,
         category: 'Cooking',
-        stock: 30,
         barcode: '1234567890129',
         description: 'Pure coconut oil',
         status: 'active',
         location: 'Aisle 4',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'item_008',
+        Item_ID: 'item_008',
+        Item_Name: 'Red Rice 2kg',
+        Price: 890.00,
+        Quantity: 23,
         rfidTag: 'RF001234567897',
-        name: 'Red Rice 2kg',
-        price: 890.00,
         category: 'Grains',
-        stock: 23,
         barcode: '1234567890130',
         description: 'Nutritious red rice',
         status: 'low_stock',
         location: 'Aisle 5',
+        managedBy: 'admin_001',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       }
     ];
@@ -123,146 +131,176 @@ async function initializeDatabase() {
     const batch = db.batch();
     
     for (const item of sampleItems) {
-      const itemRef = db.collection('items').doc(item.id);
+      const itemRef = db.collection('items').doc(item.Item_ID);
       batch.set(itemRef, item);
     }
 
     await batch.commit();
     console.log('✅ Sample items added successfully');
 
-    // Create sample users
+    // Create sample users (Base User table with inheritance support)
     const sampleUsers = [
       {
-        id: 'user_0771238434',
-        mobileNumber: '0771238434',
-        fullName: 'Nuwan Perera',
-        email: 'nuwan.perera@gmail.com',
+        User_ID: 'user_0771238434',
+        Email: 'nuwan.perera@gmail.com',
+        Phone_No: '0771238434',
+        Name: 'Nuwan Perera',
+        userType: 'Customer', // Inheritance: Customer subtype
         status: 'active',
-        totalPurchases: 45,
-        totalSpent: 23405.00,
-        lastSeen: admin.firestore.FieldValue.serverTimestamp(),
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastSeen: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'user_0771234567',
-        mobileNumber: '0771234567',
-        fullName: 'Sachini Fernando',
-        email: 'sachini.fernando@gmail.com',
+        User_ID: 'user_0771234567',
+        Email: 'sachini.fernando@gmail.com',
+        Phone_No: '0771234567',
+        Name: 'Sachini Fernando',
+        userType: 'Customer', // Inheritance: Customer subtype
         status: 'active',
-        totalPurchases: 67,
-        totalSpent: 45678.90,
-        lastSeen: admin.firestore.FieldValue.serverTimestamp(),
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastSeen: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'user_0763456789',
-        mobileNumber: '0763456789',
-        fullName: 'Kasun Rajapaksa',
-        email: 'kasun.rajapaksa@yahoo.com',
+        User_ID: 'user_0763456789',
+        Email: 'kasun.rajapaksa@yahoo.com',
+        Phone_No: '0763456789',
+        Name: 'Kasun Rajapaksa',
+        userType: 'Customer', // Inheritance: Customer subtype
         status: 'inactive',
-        totalPurchases: 23,
-        totalSpent: 12346.70,
         lastSeen: new Date(Date.now() - 86400000), // 1 day ago
         createdAt: admin.firestore.FieldValue.serverTimestamp()
+      },
+      {
+        User_ID: 'admin_001',
+        Email: 'admin@smartmart.lk',
+        Phone_No: '0112345678',
+        Name: 'System Administrator',
+        userType: 'Admin', // Inheritance: Admin subtype
+        status: 'active',
+        adminLevel: 'super',
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastSeen: admin.firestore.FieldValue.serverTimestamp()
       }
     ];
 
     // Add users to Firestore
     for (const user of sampleUsers) {
-      await db.collection('users').doc(user.id).set(user);
+      await db.collection('users').doc(user.User_ID).set(user);
     }
     console.log('✅ Sample users added successfully');
 
-    // Create demo carts
+    // Create Customer-specific data (subtype of User)
+    const customerData = [
+      {
+        User_ID: 'user_0771238434',
+        totalPurchases: 45,
+        totalSpent: 23405.00,
+        loyaltyPoints: 234,
+        preferredPaymentMethod: 'credit_card',
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      },
+      {
+        User_ID: 'user_0771234567',
+        totalPurchases: 67,
+        totalSpent: 45678.90,
+        loyaltyPoints: 456,
+        preferredPaymentMethod: 'mobile_pay',
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      },
+      {
+        User_ID: 'user_0763456789',
+        totalPurchases: 23,
+        totalSpent: 12346.70,
+        loyaltyPoints: 123,
+        preferredPaymentMethod: 'cash',
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      }
+    ];
+
+    // Add customer data to Firestore
+    for (const customer of customerData) {
+      await db.collection('customers').doc(customer.User_ID).set(customer);
+    }
+    console.log('✅ Customer data added successfully');
+
+    // Create demo carts (updated structure)
     const demoCarts = [
       {
-        id: 'CART-001',
-        userId: 'user_0771238434',
-        user: {
-          name: 'John Doe',
-          id: 'USER-123'
-        },
+        Cart_ID: 'CART-001',
+        Status: 'Unlock', // Lock/Unlock status as specified
+        User_ID: 'user_0771238434', // Relationship to User
         items: [
           {
-            itemId: 'item_001',
+            Item_ID: 'item_001',
+            Item_Name: 'Organic Bananas',
+            Price: 349.00,
+            Quantity: 2,
             rfidTag: 'RF001234567890',
-            name: 'Organic Bananas',
-            price: 349.00,
-            quantity: 2,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           },
           {
-            itemId: 'item_002',
+            Item_ID: 'item_002',
+            Item_Name: 'Whole Wheat Bread',
+            Price: 499.00,
+            Quantity: 1,
             rfidTag: 'RF001234567891',
-            name: 'Whole Wheat Bread',
-            price: 499.00,
-            quantity: 1,
             automated: false,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           }
         ],
         total: 1197.00,
-        status: 'active',
         location: 'Aisle 3',
         lastActivity: admin.firestore.FieldValue.serverTimestamp(),
         lastSync: admin.firestore.FieldValue.serverTimestamp(),
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'CART-002',
-        userId: 'user_0771234567',
-        user: {
-          name: 'Jane Smith',
-          id: 'USER-124'
-        },
+        Cart_ID: 'CART-002',
+        Status: 'Lock', // Locked for checkout
+        User_ID: 'user_0771234567',
         items: [
           {
-            itemId: 'item_003',
+            Item_ID: 'item_003',
+            Item_Name: 'Whole Milk (1L)',
+            Price: 349.00,
+            Quantity: 2,
             rfidTag: 'RF001234567892',
-            name: 'Whole Milk (1L)',
-            price: 349.00,
-            quantity: 2,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           },
           {
-            itemId: 'item_005',
+            Item_ID: 'item_005',
+            Item_Name: 'Basmati Rice 5kg',
+            Price: 1850.00,
+            Quantity: 1,
             rfidTag: 'RF001234567894',
-            name: 'Basmati Rice 5kg',
-            price: 1850.00,
-            quantity: 1,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           }
         ],
         total: 2548.00,
-        status: 'checkout',
         location: 'Checkout Lane 2',
         lastActivity: admin.firestore.FieldValue.serverTimestamp(),
         lastSync: admin.firestore.FieldValue.serverTimestamp(),
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'CART-003',
-        userId: 'user_0763456789',
-        user: {
-          name: 'Mike Johnson',
-          id: 'USER-125'
-        },
+        Cart_ID: 'CART-003',
+        Status: 'Unlock',
+        User_ID: 'user_0763456789',
         items: [
           {
-            itemId: 'item_006',
+            Item_ID: 'item_006',
+            Item_Name: 'Ceylon Tea 200g',
+            Price: 450.00,
+            Quantity: 1,
             rfidTag: 'RF001234567895',
-            name: 'Ceylon Tea 200g',
-            price: 450.00,
-            quantity: 1,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           }
         ],
         total: 450.00,
-        status: 'abandoned',
         location: 'Aisle 7',
         lastActivity: new Date(Date.now() - 7200000), // 2 hours ago
         lastSync: admin.firestore.FieldValue.serverTimestamp(),
@@ -272,94 +310,82 @@ async function initializeDatabase() {
 
     // Add carts to Firestore
     for (const cart of demoCarts) {
-      await db.collection('carts').doc(cart.id).set(cart);
+      await db.collection('carts').doc(cart.Cart_ID).set(cart);
     }
     console.log('✅ Demo carts created successfully');
 
-    // Create sample transactions
-    const sampleTransactions = [
+    // Create sample Transaction_Reports (Transaction_ID, Amount, Transaction_time)
+    const sampleTransactionReports = [
       {
-        id: 'TXN-001',
-        cartId: 'CART-001',
-        userId: 'user_0771238434',
-        user: {
-          name: 'John Doe',
-          id: 'USER-123'
-        },
+        Transaction_ID: 'TXN-001',
+        Amount: 1197.00,
+        Transaction_time: admin.firestore.FieldValue.serverTimestamp(),
+        Cart_ID: 'CART-001', // Relationship to Cart
+        User_ID: 'user_0771238434', // Relationship to User
         items: demoCarts[0].items,
-        total: 1197.00,
         paymentMethod: 'credit_card',
         status: 'completed',
         paymentVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentVerificationCode: 'CC_PAID_001',
         receiptSent: true,
         receiptMethod: 'email',
-        receiptDestination: 'john.doe@email.com',
+        receiptDestination: 'nuwan.perera@gmail.com',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'TXN-002',
-        cartId: 'CART-002',
-        userId: 'user_0771234567',
-        user: {
-          name: 'Jane Smith',
-          id: 'USER-124'
-        },
+        Transaction_ID: 'TXN-002',
+        Amount: 2548.00,
+        Transaction_time: admin.firestore.FieldValue.serverTimestamp(),
+        Cart_ID: 'CART-002',
+        User_ID: 'user_0771234567',
         items: demoCarts[1].items,
-        total: 2548.00,
         paymentMethod: 'mobile_pay',
         status: 'completed',
         paymentVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentVerificationCode: 'MP_PAID_002',
         receiptSent: true,
         receiptMethod: 'email',
-        receiptDestination: 'jane.smith@email.com',
+        receiptDestination: 'sachini.fernando@gmail.com',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'TXN-003',
-        cartId: 'cart_pending_123',
-        userId: 'user_0763456789',
-        user: {
-          name: 'Kasun Rajapaksa',
-          id: 'USER-126'
-        },
+        Transaction_ID: 'TXN-003',
+        Amount: 680.00,
+        Transaction_time: admin.firestore.FieldValue.serverTimestamp(),
+        Cart_ID: 'CART-003',
+        User_ID: 'user_0763456789',
         items: [
           {
-            itemId: 'item_007',
+            Item_ID: 'item_007',
+            Item_Name: 'Coconut Oil 500ml',
+            Price: 680.00,
+            Quantity: 1,
             rfidTag: 'RF001234567896',
-            name: 'Coconut Oil 500ml',
-            price: 680.00,
-            quantity: 1,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           }
         ],
-        total: 680.00,
         paymentMethod: 'qr_code',
         status: 'pending',
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       },
       {
-        id: 'TXN-004',
-        cartId: 'cart_failed_456',
-        userId: 'user_0771238434',
-        user: {
-          name: 'Nuwan Perera',
-          id: 'USER-127'
-        },
+        Transaction_ID: 'TXN-004',
+        Amount: 890.00,
+        Transaction_time: admin.firestore.FieldValue.serverTimestamp(),
+        Cart_ID: 'CART-004', // New cart for this transaction
+        User_ID: 'user_0771238434',
         items: [
           {
-            itemId: 'item_008',
+            Item_ID: 'item_008',
+            Item_Name: 'Red Rice 2kg',
+            Price: 890.00,
+            Quantity: 1,
             rfidTag: 'RF001234567897',
-            name: 'Red Rice 2kg',
-            price: 890.00,
-            quantity: 1,
             automated: true,
             addedAt: admin.firestore.FieldValue.serverTimestamp()
           }
         ],
-        total: 890.00,
         paymentMethod: 'credit_card',
         status: 'failed',
         failureReason: 'Insufficient funds',
@@ -367,11 +393,11 @@ async function initializeDatabase() {
       }
     ];
 
-    // Add transactions to Firestore
-    for (const transaction of sampleTransactions) {
-      await db.collection('transactions').doc(transaction.id).set(transaction);
+    // Add Transaction_Reports to Firestore
+    for (const transactionReport of sampleTransactionReports) {
+      await db.collection('transaction_reports').doc(transactionReport.Transaction_ID).set(transactionReport);
     }
-    console.log('✅ Sample transactions created successfully');
+    console.log('✅ Sample Transaction_Reports created successfully');
 
     // Create admin configuration
     const adminConfig = {
@@ -397,8 +423,9 @@ async function initializeDatabase() {
     console.log('\n🎉 Database initialization completed!');
     console.log(`📊 Created ${sampleItems.length} items`);
     console.log(`👥 Created ${sampleUsers.length} users`);
+    console.log(`👤 Created ${customerData.length} customers`);
     console.log(`🛒 Created ${demoCarts.length} demo carts`);
-    console.log(`💳 Created ${sampleTransactions.length} sample transactions`);
+    console.log(`💳 Created ${sampleTransactionReports.length} transaction reports`);
     console.log('⚙️  Created admin configuration');
     console.log('\n🏪 Store: SmartMart Downtown (Sri Lanka)');
     console.log('💰 Currency: Sri Lankan Rupees (Rs.)');
@@ -416,7 +443,7 @@ async function clearDatabase() {
   try {
     console.log('🧹 Clearing database...');
     
-    const collections = ['items', 'carts', 'transactions', 'users', 'admin'];
+    const collections = ['items', 'carts', 'transaction_reports', 'users', 'customers', 'admin'];
     
     for (const collectionName of collections) {
       const snapshot = await db.collection(collectionName).get();
